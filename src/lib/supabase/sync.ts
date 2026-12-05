@@ -196,3 +196,74 @@ export async function fetchUserStateFromSupabase(
     entries,
   };
 }
+
+export async function migrateLocalStateToSupabase(
+  supabase: SupabaseClient,
+  userId: string,
+  localState: ExplotateState
+): Promise<void> {
+  if (localState.habits.length === 0) return;
+
+  const habitRows = localState.habits.map((h) => ({
+    id: h.id,
+    user_id: userId,
+    title: h.title,
+    emoji: h.emoji,
+    slot: h.slot,
+    estimated_minutes: h.estimatedMinutes,
+    minimum_minutes: h.minimumMinutes,
+    streak: h.streak,
+    best_streak: h.bestStreak,
+    total_minutes: h.totalMinutes,
+    completed_today: h.completedToday,
+    today_minutes: h.todayMinutes,
+    today_was_rescue: h.todayWasRescue,
+    history: h.history,
+  }));
+
+  const { error: habErr } = await supabase
+    .from("habits")
+    .upsert(habitRows, { onConflict: "id" });
+  if (habErr) throw habErr;
+
+  const goalRows = localState.habits.flatMap((h) =>
+    h.goals.map((g) => ({
+      id: g.id,
+      habit_id: h.id,
+      user_id: userId,
+      text: g.text,
+      target_label: g.targetLabel,
+      completed: g.completed,
+      source: g.source,
+      created_day: g.createdDay,
+    }))
+  );
+  if (goalRows.length > 0) {
+    const { error: goalErr } = await supabase
+      .from("habit_goals")
+      .upsert(goalRows, { onConflict: "id" });
+    if (goalErr) throw goalErr;
+  }
+
+  const entryRows = localState.entries.map((e) => ({
+    id: e.id,
+    habit_id: e.habitId,
+    user_id: userId,
+    day_number: e.dayNumber,
+    date_label: e.dateLabel,
+    kind: e.kind,
+    content: e.content,
+    tags: e.tags,
+    minutes_spent: e.minutesSpent,
+    review_enabled: e.reviewEnabled,
+    review_stage: e.reviewStage,
+    next_review_day: e.nextReviewDay,
+    last_reviewed_day: e.lastReviewedDay ?? null,
+  }));
+  if (entryRows.length > 0) {
+    const { error: entErr } = await supabase
+      .from("habit_entries")
+      .upsert(entryRows, { onConflict: "id" });
+    if (entErr) throw entErr;
+  }
+}

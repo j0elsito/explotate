@@ -59,11 +59,13 @@ Design tokens are defined as CSS custom properties, `@theme inline` font binding
 
 Components live in `src/components/` as React 19 Client Components (`"use client"`). There is no Storybook; components are organized around the 4-tab mobile shell and shared liquid primitives:
 
-- `src/components/ExplotateApp.tsx`: Root `430px` mobile shell (`h-dvh`), frosted Dark Liquid Glass header with quick `+` habit trigger, toast portal above the dock, tab router (`Hoy`, `Repaso`, `Hábitos`, `Cuenta`), and `HabitDetailView` router.
+- `src/components/ExplotateApp.tsx`: Root `430px` mobile shell (`h-dvh`), frosted Dark Liquid Glass header with quick `+` habit trigger, toast portal above the dock, onboarding/auth routing, tab router (`Hoy`, `Repaso`, `Hábitos`, `Cuenta`), and `HabitDetailView` router.
+- `src/components/WelcomeSlides.tsx`: 3-slide swipeable Dark Liquid Glass onboarding carousel with immediate local start (`Empezar ahora`) or account sign-in entry.
+- `src/components/AuthScreen.tsx`: Google OAuth + Email/Password sign-in & sign-up screen with back navigation and local guest fallback.
 - `src/components/LiquidNavDock.tsx`: Reusable 4-tab bottom dock with SVG Gooey metaball sliding indicator and `safe-area-inset-bottom` clearance.
-- `src/components/LiquidSegmentedControl.tsx`: Reusable sliding elastic pill segmented selector used across `Repaso`, `Hábitos`, `HabitDetailView`, and `HabitFormModal`.
-- `src/components/TodayTab.tsx`: Compact daily progress strip with `DottedWaveBg` WebGPU shader background, interactive **Metas diarias** checklist (`Hoy` / `Diaria` goals), and time-slot habit list (`Mañana`, `Tarde`, `Noche`).
-- `src/components/DottedWaveBg.tsx`: Figma `Liquid Metal` WebGPU `ShaderFill` (`@figma/expressive-components`) masked with `public/dotted-mask.svg` behind the daily progress card.
+- `src/components/LiquidSegmentedControl.tsx`: Reusable sliding elastic pill segmented selector used across `Repaso`, `Hábitos`, `HabitDetailView`, `AuthScreen`, and `HabitFormModal`.
+- `src/components/TodayTab.tsx`: Compact daily progress strip with `DottedWaveBg` Canvas 2D dot-wave background, interactive **Metas diarias** checklist (`Hoy` / `Diaria` goals), and time-slot habit list (`Mañana`, `Tarde`, `Noche`).
+- `src/components/DottedWaveBg.tsx`: Lightweight 2D Canvas dot-matrix wave animation inspired by Figma's `Liquid Metal` + `dotted pattern` (compatible with iOS Safari, Android WebView, and desktop).
 - `src/components/ReviewTab.tsx`: Habit-grouped daily review view (`Para repasar` default, `Todas`, `Desánimo`) with search, `#tag` filters, daily `Marcar repasado` check, and `No repasar más` toggle.
 - `src/components/HabitsTab.tsx`: Full habit CRUD manager with slot filter, 14-day progress bars, and inline delete confirmation.
 - `src/components/HabitDetailView.tsx`: Per-habit workspace with live timer, manual/anti-laziness rescue logger, self-imposed goals (`Hoy`, `Diaria`, `Mañana`, `Semana`), `.ics` calendar export, and free-text / negative journal with review toggle.
@@ -83,10 +85,11 @@ Components live in `src/components/` as React 19 Client Components (`"use client
 - **UI Framework:** Next.js `16.4.6` (App Router, Turbopack, `cacheComponents` & `partialPrefetching` for web, conditional `output: "export"` via `STATIC_EXPORT=true` in `next.config.ts`) + React `19.3.0`.
 - **Language:** TypeScript `^5` (`src/types/explotate.ts`).
 - **Styling:** Tailwind CSS `4.3.3` via `@tailwindcss/turbopack` (`@import "tailwindcss";` in `src/app/globals.css`).
-- **Shaders / Procedural FX:** `@figma/expressive-components` (`ShaderFill` via WebGPU) + verbatim Figma shader module in `src/lib/custom-effects/`.
+- **Backend & Auth:** `@supabase/supabase-js` + `@supabase/ssr` (Google OAuth + Email/Password + RLS cloud sync).
+- **Procedural FX:** Lightweight 2D Canvas dot-wave renderer in `DottedWaveBg.tsx` (cross-browser safe for iOS Safari).
 - **Icons:** `lucide-react` `^1.82.0`.
 - **Mobile Packaging:** Capacitor `^9.0.0` (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `webDir: "out"` in `capacitor.config.ts`).
-- **State Persistence:** `useSyncExternalStore` + `localStorage` (`explotate_utility_v2` in `src/hooks/useExplotateStore.ts`).
+- **State Persistence:** `useSyncExternalStore` + `localStorage` + Supabase sync (`src/hooks/useExplotateStore.ts`).
 
 ---
 
@@ -122,31 +125,34 @@ Components live in `src/components/` as React 19 Client Components (`"use client
 explotate/
 ├── android/                     # Capacitor Android project (ignored by ESLint)
 ├── public/
-│   ├── dotted-mask.svg          # Vector dot-matrix mask for Today progress card
 │   ├── icon.svg
 │   └── manifest.webmanifest
 ├── src/
+│   ├── proxy.ts                 # Next.js 16 Supabase session refresh proxy
 │   ├── app/
+│   │   ├── auth/                # callback (PKCE) & confirm (OTP) route handlers
 │   │   ├── globals.css          # Dark Liquid Glass tokens, glass cards, animations
 │   │   ├── layout.tsx           # Google Fonts (Space Grotesk, Plus Jakarta, JetBrains Mono) + PWA meta
 │   │   └── page.tsx             # Entry page rendering <ExplotateApp />
 │   ├── components/
-│   │   ├── ExplotateApp.tsx     # App shell, header, toast portal, tab & detail routing
+│   │   ├── ExplotateApp.tsx     # App shell, onboarding/auth routing, header, toast portal
+│   │   ├── WelcomeSlides.tsx    # 3-slide onboarding carousel
+│   │   ├── AuthScreen.tsx       # Google + Email/Password auth UI
 │   │   ├── LiquidNavDock.tsx    # Bottom Gooey Liquid Glass 4-tab dock
 │   │   ├── LiquidSegmentedControl.tsx
 │   │   ├── TodayTab.tsx         # Compact progress hero (DottedWaveBg), daily goal checks, slot habits
-│   │   ├── DottedWaveBg.tsx     # Masked Figma WebGPU wave shader background
+│   │   ├── DottedWaveBg.tsx     # Lightweight 2D Canvas dot-matrix wave background
 │   │   ├── ReviewTab.tsx        # Habit-grouped daily reviews, search & tag filters
 │   │   ├── HabitsTab.tsx        # Habit CRUD management & 14-day bars
 │   │   ├── HabitDetailView.tsx  # Per-habit timer, goals, .ics reminder & notes log
 │   │   ├── HabitFormModal.tsx   # Create/edit habit bottom sheet
-│   │   └── AccountTab.tsx       # Profile, .MD/.JSON backup, day simulator & PWA guide
+│   │   └── AccountTab.tsx       # Cloud status, sign out, .MD/.JSON backup & PWA guide
 │   ├── hooks/
-│   │   └── useExplotateStore.ts # External store synced to localStorage
+│   │   └── useExplotateStore.ts # External store synced to localStorage + Supabase
 │   ├── lib/
-│   │   ├── custom-effects/      # Verbatim Figma WebGPU shader module(s)
+│   │   ├── supabase/            # Browser, server, proxy & sync helpers
 │   │   ├── habits.ts            # Pure helpers (#hashtags, .ics export, Markdown backup)
-│   │   └── seed.ts              # Initial Spanish habit & soldering seed data
+│   │   └── seed.ts              # Clean initial state (empty habits/entries)
 │   └── types/
 │       └── explotate.ts         # TypeScript domain contracts
 ├── capacitor.config.ts

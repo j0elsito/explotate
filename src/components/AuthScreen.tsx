@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Lock, Mail, User, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Mail, User, Zap } from "lucide-react";
 import { DottedWaveBg } from "@/components/DottedWaveBg";
 import { LiquidSegmentedControl } from "@/components/LiquidSegmentedControl";
 
@@ -14,6 +14,7 @@ interface AuthScreenProps {
     name: string
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   onContinueLocal: () => void;
+  onBack?: () => void;
 }
 
 const MODE_OPTIONS = [
@@ -26,6 +27,7 @@ export function AuthScreen({
   onEmailSignIn,
   onEmailSignUp,
   onContinueLocal,
+  onBack,
 }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
@@ -79,7 +81,20 @@ export function AuthScreen({
   return (
     <div className="flex min-h-dvh w-full justify-center overflow-x-hidden bg-[#050608] sm:py-5">
       <div className="bg-liquid-canvas relative flex min-h-dvh w-full max-w-[430px] flex-col justify-between overflow-hidden px-5 py-7 sm:min-h-[852px] sm:rounded-[44px] sm:border sm:border-white/15 sm:shadow-[0_32px_90px_rgba(0,0,0,0.9),0_0_60px_rgba(168,85,247,0.14)]">
-        <div className="space-y-5">
+        <div className="space-y-4">
+          {onBack && (
+            <div>
+              <button
+                type="button"
+                onClick={onBack}
+                className="btn-liquid btn-liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Volver
+              </button>
+            </div>
+          )}
+
           {/* Cabecera compacta con wave */}
           <section className="glass-card relative overflow-hidden rounded-[26px] p-5">
             <DottedWaveBg />

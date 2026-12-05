@@ -12,7 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "android/**",
-    "src/lib/custom-effects/**",
     "next-env.d.ts",
   ]),
 ]);

@@ -17,6 +17,7 @@ import { HabitsTab } from "@/components/HabitsTab";
 import { LiquidNavDock, LiquidNavTab } from "@/components/LiquidNavDock";
 import { ReviewTab } from "@/components/ReviewTab";
 import { TodayTab } from "@/components/TodayTab";
+import { WelcomeSlides } from "@/components/WelcomeSlides";
 import { useExplotateStore } from "@/hooks/useExplotateStore";
 
 type TabId = "hoy" | "repaso" | "habitos" | "cuenta";
@@ -43,8 +44,10 @@ export function ExplotateApp() {
     signInWithEmail,
     signUpWithEmail,
     signOut,
+    finishOnboardingLocal,
     continueAsLocalGuest,
     openAuthScreen,
+    closeAuthScreen,
     addHabit,
     updateHabit,
     deleteHabit,
@@ -88,7 +91,32 @@ export function ExplotateApp() {
     mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  if (hydrated && authStatus === "unauthenticated") {
+  if (hydrated && authStatus === "onboarding") {
+    return (
+      <>
+        <WelcomeSlides
+          onStartLocal={finishOnboardingLocal}
+          onOpenAuth={() => openAuthScreen("onboarding")}
+        />
+        {toast && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+            <div
+              className={`animate-liquid-pop w-full max-w-[388px] rounded-2xl px-4 py-3 ${
+                toastStyleMap[toast.tone]
+              }`}
+            >
+              <p className="text-sm font-bold leading-tight">{toast.title}</p>
+              <p className="mt-0.5 text-xs font-medium opacity-85">
+                {toast.subtitle}
+              </p>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (hydrated && authStatus === "auth") {
     return (
       <>
         <AuthScreen
@@ -96,6 +124,7 @@ export function ExplotateApp() {
           onEmailSignIn={signInWithEmail}
           onEmailSignUp={signUpWithEmail}
           onContinueLocal={continueAsLocalGuest}
+          onBack={closeAuthScreen}
         />
         {toast && (
           <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
@@ -231,7 +260,7 @@ export function ExplotateApp() {
                   onSimulateNextDay={simulateNextDay}
                   onResetDemo={resetDemo}
                   onSignOut={signOut}
-                  onOpenAuth={openAuthScreen}
+                  onOpenAuth={() => openAuthScreen("local")}
                 />
               )}
             </div>

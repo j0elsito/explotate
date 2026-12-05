@@ -1,10 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { User } from "@supabase/supabase-js";
 import { extractHashtags } from "@/lib/habits";
 import { INITIAL_STATE } from "@/lib/seed";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { fetchUserStateFromSupabase } from "@/lib/supabase/sync";
+import {
+  buildFallbackAccount,
+  fetchUserStateFromSupabase,
+  migrateLocalStateToSupabase,
+} from "@/lib/supabase/sync";
 import {
   EntryKind,
   ExplotateState,
@@ -16,10 +21,15 @@ import {
 } from "@/types/explotate";
 
 const LOCAL_STORAGE_KEY = "explotate_utility_v3";
-const GUEST_MODE_KEY = "explotate_guest_mode";
+const ONBOARDING_DONE_KEY = "explotate_onboarding_done";
 const STORE_EVENT = "explotate-utility-update";
 
-export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "local";
+export type AuthStatus =
+  | "loading"
+  | "onboarding"
+  | "authenticated"
+  | "auth"
+  | "local";
 
 export interface AppToast {
   id: number;
@@ -31,17 +41,43 @@ export interface AppToast {
 interface StoreSnapshot {
   state: ExplotateState;
   authStatus: AuthStatus;
+  authReturnTo: "onboarding" | "local";
   activeUserId: string | null;
 }
 
 const SERVER_SNAPSHOT: StoreSnapshot = {
   state: INITIAL_STATE,
   authStatus: "loading",
+  authReturnTo: "onboarding",
   activeUserId: null,
 };
 
 let currentSnapshot: StoreSnapshot = SERVER_SNAPSHOT;
 let authBootstrapped = false;
+
+function safeGetStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Silencioso
+  }
+}
+
+function safeRemoveStorage(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Silencioso
+  }
+}
 
 function createEntityId(prefix: string): string {
   const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
@@ -184,9 +220,11 @@ export function useExplotateStore() {
 
     if (!isSupabaseConfigured()) {
       const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
+      const done = safeGetStorage(ONBOARDING_DONE_KEY) === "1";
       setSnapshot({
         state: local,
-        authStatus: "local",
+        authStatus: done ? "local" : "onboarding",
+        authReturnTo: done ? "local" : "onboarding",
         activeUserId: null,
       });
       return;
@@ -194,78 +232,123 @@ export function useExplotateStore() {
 
     const supabase = createClient();
 
-    const loadAuthenticatedUser = async (userId: string) => {
-      const cached = readCachedState(cacheKeyForUser(userId));
-      if (cached) {
-        setSnapshot({
-          state: cached,
-          authStatus: "authenticated",
-          activeUserId: userId,
-        });
-      }
+    const loadAuthenticatedUser = async (sessionUser: User) => {
+      safeSetStorage(ONBOARDING_DONE_KEY, "1");
+      const cached = readCachedState(cacheKeyForUser(sessionUser.id));
+      setSnapshot({
+        state: cached ?? {
+          account: buildFallbackAccount(sessionUser),
+          habits: [],
+          entries: [],
+        },
+        authStatus: "authenticated",
+        authReturnTo: "local",
+        activeUserId: sessionUser.id,
+      });
+
       const {
         data: { user },
+        error: userErr,
       } = await supabase.auth.getUser();
-      if (!user) return;
+
+      if (!user) {
+        if (
+          userErr &&
+          (userErr.status === 401 ||
+            userErr.status === 403 ||
+            userErr.name === "AuthSessionMissingError")
+        ) {
+          const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
+          setSnapshot({
+            state: local,
+            authStatus: "local",
+            authReturnTo: "local",
+            activeUserId: null,
+          });
+        }
+        return;
+      }
+
       try {
-        const cloudState = await fetchUserStateFromSupabase(supabase, user);
+        let cloudState = await fetchUserStateFromSupabase(supabase, user);
+        const localGuest = readCachedState(LOCAL_STORAGE_KEY);
+        if (
+          cloudState.habits.length === 0 &&
+          localGuest &&
+          localGuest.habits.length > 0
+        ) {
+          await migrateLocalStateToSupabase(supabase, user.id, localGuest);
+          safeRemoveStorage(LOCAL_STORAGE_KEY);
+          cloudState = await fetchUserStateFromSupabase(supabase, user);
+          showToast(
+            "Hábitos sincronizados",
+            "Guardamos tus hábitos locales en tu cuenta",
+            "green"
+          );
+        }
         setSnapshot({
           state: cloudState,
           authStatus: "authenticated",
+          authReturnTo: "local",
           activeUserId: user.id,
         });
       } catch (err) {
         const message =
-          err instanceof Error ? err.message : "No se pudo cargar tu cuenta";
-        showToast("Error de sincronización", message, "orange");
+          err instanceof Error ? err.message : "No se pudo sincronizar tu cuenta";
+        showToast("Modo sin conexión", message, "orange");
       }
     };
 
-    void supabase.auth.getUser().then(({ data: { user } }) => {
+    const resolveFallbackScreen = () => {
+      const done = safeGetStorage(ONBOARDING_DONE_KEY) === "1";
+      const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
+      setSnapshot({
+        state: local,
+        authStatus: done ? "local" : "onboarding",
+        authReturnTo: done ? "local" : "onboarding",
+        activeUserId: null,
+      });
+      if (authErr) {
+        showToast(
+          "No se pudo iniciar sesión",
+          "Revisa los permisos o vuelve a intentarlo.",
+          "orange"
+        );
+      }
+    };
+
+    void supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session?.user) {
+        await loadAuthenticatedUser(session.user);
+        return;
+      }
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (user) {
-        try {
-          window.localStorage.removeItem(GUEST_MODE_KEY);
-        } catch {
-          // ignore
-        }
-        void loadAuthenticatedUser(user.id);
-      } else if (window.localStorage.getItem(GUEST_MODE_KEY) === "1") {
-        const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
-        setSnapshot({
-          state: local,
-          authStatus: "local",
-          activeUserId: null,
-        });
+        await loadAuthenticatedUser(user);
       } else {
-        setSnapshot({
-          state: INITIAL_STATE,
-          authStatus: "unauthenticated",
-          activeUserId: null,
-        });
-        if (authErr) {
-          showToast(
-            "No se pudo iniciar sesión",
-            "Revisa los permisos o vuelve a intentarlo.",
-            "orange"
-          );
-        }
+        resolveFallbackScreen();
       }
     });
 
     supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user) {
-        try {
-          window.localStorage.removeItem(GUEST_MODE_KEY);
-        } catch {
-          // ignore
-        }
-        if (currentSnapshot.activeUserId !== session.user.id) {
-          void loadAuthenticatedUser(session.user.id);
+      if (
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") &&
+        session?.user
+      ) {
+        if (
+          currentSnapshot.activeUserId !== session.user.id ||
+          currentSnapshot.authStatus !== "authenticated"
+        ) {
+          void loadAuthenticatedUser(session.user);
         }
       } else if (event === "SIGNED_OUT") {
+        safeSetStorage(ONBOARDING_DONE_KEY, "1");
         setSnapshot({
           state: INITIAL_STATE,
-          authStatus: "unauthenticated",
+          authStatus: "auth",
+          authReturnTo: "local",
           activeUserId: null,
         });
       }
@@ -334,46 +417,52 @@ export function useExplotateStore() {
   );
 
   const signOut = useCallback(async () => {
-    try {
-      window.localStorage.removeItem(GUEST_MODE_KEY);
-    } catch {
-      // ignore
-    }
+    safeSetStorage(ONBOARDING_DONE_KEY, "1");
     if (isSupabaseConfigured()) {
       const supabase = createClient();
       await supabase.auth.signOut();
     }
     setSnapshot({
       state: INITIAL_STATE,
-      authStatus: "unauthenticated",
+      authStatus: "auth",
+      authReturnTo: "local",
       activeUserId: null,
     });
     showToast("Sesión cerrada", "Vuelve cuando quieras", "dark");
   }, [showToast]);
 
-  const continueAsLocalGuest = useCallback(() => {
-    try {
-      window.localStorage.setItem(GUEST_MODE_KEY, "1");
-    } catch {
-      // ignore
-    }
+  const finishOnboardingLocal = useCallback(() => {
+    safeSetStorage(ONBOARDING_DONE_KEY, "1");
     const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
     setSnapshot({
       state: local,
       authStatus: "local",
+      authReturnTo: "local",
       activeUserId: null,
     });
   }, []);
 
-  const openAuthScreen = useCallback(() => {
-    try {
-      window.localStorage.removeItem(GUEST_MODE_KEY);
-    } catch {
-      // ignore
-    }
+  const continueAsLocalGuest = useCallback(() => {
+    finishOnboardingLocal();
+  }, [finishOnboardingLocal]);
+
+  const openAuthScreen = useCallback((from?: "onboarding" | "local") => {
+    const returnTo =
+      from ?? (safeGetStorage(ONBOARDING_DONE_KEY) === "1" ? "local" : "onboarding");
     setSnapshot({
       ...currentSnapshot,
-      authStatus: "unauthenticated",
+      authStatus: "auth",
+      authReturnTo: returnTo,
+    });
+  }, []);
+
+  const closeAuthScreen = useCallback(() => {
+    const returnTo = currentSnapshot.authReturnTo;
+    const local = readCachedState(LOCAL_STORAGE_KEY) ?? INITIAL_STATE;
+    setSnapshot({
+      ...currentSnapshot,
+      state: returnTo === "local" ? local : INITIAL_STATE,
+      authStatus: returnTo,
     });
   }, []);
 
@@ -1093,8 +1182,10 @@ export function useExplotateStore() {
     signInWithEmail,
     signUpWithEmail,
     signOut,
+    finishOnboardingLocal,
     continueAsLocalGuest,
     openAuthScreen,
+    closeAuthScreen,
     addHabit,
     updateHabit,
     deleteHabit,
