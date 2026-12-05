@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+:root {
+  --bg-obsidian: #050608;
+  --glass-surface: rgba(20, 23, 30, 0.72);
+  --glass-recessed: rgba(0, 0, 0, 0.36);
+  --ink-light: #F8FAFC;
+  --ink-muted: #94A3B8;
+  --purple-core: #A855F7;
+  --purple-edge: #7E22CE;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-sans), "SF Pro Text", "Segoe UI", sans-serif;
+  background: radial-gradient(circle at 50% 0%, #140F1F 0%, #050608 70%);
+  color: var(--ink-light);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.font-display {
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-display), "SF Pro Display", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .bg-liquid-canvas {
+    background:
+      radial-gradient(circle at 82% 10%, rgba(168, 85, 247, 0.18), transparent 42%),
+      radial-gradient(circle at 14% 38%, rgba(56, 189, 248, 0.08), transparent 44%),
+      radial-gradient(circle at 55% 92%, rgba(147, 51, 234, 0.15), transparent 46%),
+      linear-gradient(180deg, #0A0910 0%, #050608 100%);
+  }
+
+  .glass-card {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 18px 36px -14px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  .glass-card-accent {
+    background: linear-gradient(160deg, rgba(168, 85, 247, 0.16) 0%, rgba(126, 34, 206, 0.05) 100%);
+    border: 1px solid rgba(192, 132, 252, 0.34);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 16px 34px -12px rgba(168, 85, 247, 0.24),
+      inset 0 1px 0 rgba(233, 213, 255, 0.25);
+  }
+
+  .glass-card-warm {
+    background: linear-gradient(160deg, rgba(251, 191, 36, 0.10) 0%, rgba(255, 255, 255, 0.03) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 16px 34px -14px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(254, 243, 199, 0.2);
+  }
+
+  .glass-card-violet {
+    background: linear-gradient(160deg, rgba(139, 92, 246, 0.14) 0%, rgba(91, 33, 182, 0.04) 100%);
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 16px 34px -14px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(221, 214, 254, 0.18);
+  }
+
+  .glass-recessed {
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.55),
+      0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .glass-icon {
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 70%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 8px 18px -6px rgba(0, 0, 0, 0.6),
+      inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  }
+
+  .btn-liquid {
+    transition:
+      transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 180ms ease,
+      background-color 180ms ease,
+      opacity 140ms ease;
+  }
+
+  .btn-liquid:active {
+    transform: scale(0.95);
+  }
+
+  /* Píldora luminosa Morada Liquid Glass */
+  .btn-liquid-accent {
+    background: radial-gradient(ellipse at 50% 30%, #B469FF 0%, #8B3DFF 55%, #651FFF 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(233, 213, 255, 0.45);
+    box-shadow:
+      0 0 26px rgba(168, 85, 247, 0.48),
+      0 8px 18px -6px rgba(126, 34, 206, 0.55),
+      inset 0 2px 3px rgba(255, 255, 255, 0.48),
+      inset 0 -3px 6px rgba(46, 16, 101, 0.45);
+  }
+
+  .btn-liquid-glass {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%);
+    color: #F8FAFC;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(16px);
+    box-shadow:
+      0 6px 14px -6px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .btn-liquid-danger {
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(239, 68, 68, 0.12) 100%);
+    color: #FCA5A5;
+    border: 1px solid rgba(239, 68, 68, 0.38);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+
+  .liquid-dock-track {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    box-shadow:
+      0 18px 40px -10px rgba(0, 0, 0, 0.85),
+      inset 0 1px 1px rgba(255, 255, 255, 0.14),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.4);
+  }
+
+  .liquid-inactive-circle {
+    background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 70%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .liquid-progress-fill {
+    background: linear-gradient(90deg, #7E22CE 0%, #A855F7 55%, #D8B4FE 100%);
+    box-shadow:
+      0 0 14px rgba(168, 85, 247, 0.55),
+      inset 0 1px 2px rgba(255, 255, 255, 0.55);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes sheet-up {
+  0% {
+    transform: translateY(16px) scale(0.97);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes liquid-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes float-3d {
+  0%, 100% {
+    transform: translateY(0px) rotateX(6deg) rotateY(-8deg);
+  }
+  50% {
+    transform: translateY(-5px) rotateX(-4deg) rotateY(8deg);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-liquid-pop {
+  animation: liquid-pop 280ms cubic-bezier(0.34, 1.45, 0.64, 1) forwards;
+}
+
+.animate-float-3d {
+  animation: float-3d 4s ease-in-out infinite;
+}
